@@ -1,4 +1,14 @@
-"""Map Carto feature properties to map styles and marker groups."""
+"""Map Carto feature properties to map styles and marker groups.
+
+Carto exports most of what the renderer needs as structured, locale
+independent fields: the ``Category`` tags of buildings and points of
+interest, the ``Zoning``/``Density`` of zoning cells, the ``Object``/``Form``/
+``Width`` of network features. Those are used first. Two things only exist
+as localised display names, the density of an individual building (its
+``Zone`` name) and the specialisation of an industrial zoning cell (its
+``Name``); for these a keyword fallback covers the English and Chinese
+names the game produces.
+"""
 
 from __future__ import annotations
 
@@ -14,10 +24,16 @@ Props = Mapping[str, Any]
 # Density
 # --------------------------------------------------------------------------- #
 
-_DENSITY_RULES = (
-    ("High", ("高密度", "High", "廉租")),
-    ("Medium", ("中密度", "Medium", "联排")),
-    ("Low", ("低密度", "Low", "独栋", "半独立")),
+_LOW_RENT = ("廉租", "Low Rent", "Low-Rent", "LowRent")
+_DENSITY_WORDS = (
+    ("High", ("高密度", "High")),
+    ("Medium", ("中密度", "Medium")),
+    ("Low", ("低密度", "Low")),
+)
+_DENSITY_HINTS = (
+    ("High", ("高层", "High-Rise", "Highrise", "Tower")),
+    ("Medium", ("联排", "Row", "Terrace")),
+    ("Low", ("独栋", "半独立", "Detached", "Semi-Detached")),
 )
 
 
@@ -25,10 +41,17 @@ def density_of(zone_name: object) -> str:
     """Infer ``"Low"``/``"Medium"``/``"High"`` from a localised zone name.
 
     Buildings carry no structured density field, only the display name of
-    their zone. Unknown names default to Medium.
+    their zone. Low-rent housing is high density despite the word "low", so
+    it is checked first; then explicit density words; then housing-type
+    hints such as row or detached housing. Unknown names default to Medium.
     """
     name = str(zone_name)
-    for density, words in _DENSITY_RULES:
+    if any(word in name for word in _LOW_RENT):
+        return "High"
+    for density, words in _DENSITY_WORDS:
+        if any(word in name for word in words):
+            return density
+    for density, words in _DENSITY_HINTS:
         if any(word in name for word in words):
             return density
     return "Medium"
@@ -38,14 +61,17 @@ def density_of(zone_name: object) -> str:
 # Industry specialisation
 # --------------------------------------------------------------------------- #
 
-_INDUSTRY_RULES: tuple[tuple[str, frozenset[str], tuple[str, ...]], ...] = (
-    # (palette key, Category tags, name keywords)
-    ("agri", frozenset({"Farmland", "Ranch"}), ("农业", "Farm")),
-    ("forest", frozenset({"Forestry"}), ("林业", "Forest")),
-    ("mine", frozenset({"Quarry"}), ("采矿", "矿", "Min")),
-    ("oil", frozenset({"OilField"}), ("石油", "油井", "Oil")),
-    ("fish", frozenset({"Fishery"}), ("养鱼", "捕鱼", "渔")),
+_INDUSTRY_RULES: tuple[tuple[str, frozenset[str], tuple[str, ...], str], ...] = (
+    # (palette key, Category tags, Chinese keywords, English regex)
+    ("agri", frozenset({"Farmland", "Ranch"}), ("农业",), r"\b(Farm|Agri|Ranch|Livestock)"),
+    ("forest", frozenset({"Forestry"}), ("林业",), r"\b(Forest|Logging|Timber)"),
+    ("mine", frozenset({"Quarry"}), ("采矿", "矿"), r"\b(Mine|Mining|Mineral|Ore|Quarry)"),
+    ("oil", frozenset({"OilField"}), ("石油", "油井"), r"\bOil"),
+    ("fish", frozenset({"Fishery"}), ("养鱼", "捕鱼", "渔"), r"\b(Fish|Aquaculture)"),
 )
+_INDUSTRY_RULES_COMPILED = [
+    (key, cats, zh, re.compile(en)) for key, cats, zh, en in _INDUSTRY_RULES
+]
 
 
 def special_industry(categories: Iterable[str], name: object) -> str | None:
@@ -56,8 +82,8 @@ def special_industry(categories: Iterable[str], name: object) -> str | None:
     """
     cats = set(categories)
     text = str(name)
-    for key, tags, words in _INDUSTRY_RULES:
-        if cats & tags or any(w in text for w in words):
+    for key, tags, zh_words, en_re in _INDUSTRY_RULES_COMPILED:
+        if cats & tags or any(w in text for w in zh_words) or en_re.search(text):
             return INDUSTRY[key]
     return None
 
@@ -208,7 +234,10 @@ def waterway_kind(props: Props) -> str:
 # Points of interest
 # --------------------------------------------------------------------------- #
 
-LANDMARK_EXCLUDE: tuple[str, ...] = ("天桥", "入口", "自行车")
+LANDMARK_EXCLUDE: tuple[str, ...] = (
+    "天桥", "入口", "自行车",
+    "Footbridge", "Pedestrian Bridge", "Overpass", "Entrance", "Bicycle", "Bike",
+)  # fmt: skip
 """Park/attraction POIs that are street furniture rather than landmarks."""
 
 
