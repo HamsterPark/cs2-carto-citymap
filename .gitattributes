@@ -1,0 +1,13 @@
+# Normalise line endings: LF in the repository, native on checkout is disabled.
+* text=auto eol=lf
+
+# Binary assets
+*.png  binary
+*.webp binary
+*.jpg  binary
+*.jpeg binary
+*.gif  binary
+*.tif  binary
+*.tiff binary
+*.zip  binary
+*.ico  binary
