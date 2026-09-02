@@ -4,7 +4,7 @@
 
 [English](README.md) · **中文**
 
-![城市底图](gallery/city.png)
+![城市底图](gallery/city.webp)
 
 一份 Carto 导出 → **13 张地图**:一张精细的城市底图,外加多张专题叠加图(高速公路、公共交通、地铁、铁路、有轨电车、公交、航运、航道、极简街道图),以及地形晕渲图。
 
@@ -16,17 +16,17 @@
 
 | 高速与干道 | 公共交通 |
 |:---:|:---:|
-| ![highway](gallery/highway.png) | ![transit](gallery/transit.png) |
+| ![highway](gallery/highway.webp) | ![transit](gallery/transit.webp) |
 | **地铁线路** | **铁路(客运)线路** |
-| ![metro](gallery/metro.png) | ![train](gallery/train.png) |
+| ![metro](gallery/metro.webp) | ![train](gallery/train.webp) |
 | **地铁 + 铁路** | **有轨电车线路** |
-| ![rail](gallery/rail.png) | ![tram](gallery/tram.png) |
+| ![rail](gallery/rail.webp) | ![tram](gallery/tram.webp) |
 | **公交线路** | **航运航线** |
-| ![bus](gallery/bus.png) | ![shipping](gallery/shipping.png) |
+| ![bus](gallery/bus.webp) | ![shipping](gallery/shipping.webp) |
 | **航道** | **街道图** |
-| ![waterway](gallery/waterway.png) | ![street](gallery/street.png) |
+| ![waterway](gallery/waterway.webp) | ![street](gallery/street.webp) |
 | **地形(晕渲)** | **地形(旋转 180°)** |
-| ![terrain](gallery/terrain.png) | ![terrain 180](gallery/terrain_180.png) |
+| ![terrain](gallery/terrain.webp) | ![terrain 180](gallery/terrain_180.webp) |
 
 > 图廊为缩小后的网页预览图。运行脚本会生成全分辨率原图(底图最高 600 DPI)。
 

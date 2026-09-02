@@ -4,7 +4,7 @@ Turn a **Cities: Skylines II** save into publication-quality city maps — rende
 
 **English** · [中文说明](README.zh-CN.md)
 
-![Base city map](gallery/city.png)
+![Base city map](gallery/city.webp)
 
 One Carto export → **13 cartographic maps**: a detailed base city map plus thematic overlays (highways, public transit, metro, rail, tram, bus, shipping, waterways, a minimal street map) and terrain hillshade.
 
@@ -16,17 +16,17 @@ One Carto export → **13 cartographic maps**: a detailed base city map plus the
 
 | Highways & Arterials | Public Transit |
 |:---:|:---:|
-| ![highway](gallery/highway.png) | ![transit](gallery/transit.png) |
+| ![highway](gallery/highway.webp) | ![transit](gallery/transit.webp) |
 | **Metro Lines** | **Railway Lines** |
-| ![metro](gallery/metro.png) | ![train](gallery/train.png) |
+| ![metro](gallery/metro.webp) | ![train](gallery/train.webp) |
 | **Metro & Rail** | **Tram Lines** |
-| ![rail](gallery/rail.png) | ![tram](gallery/tram.png) |
+| ![rail](gallery/rail.webp) | ![tram](gallery/tram.webp) |
 | **Bus Lines** | **Shipping Routes** |
-| ![bus](gallery/bus.png) | ![shipping](gallery/shipping.png) |
+| ![bus](gallery/bus.webp) | ![shipping](gallery/shipping.webp) |
 | **Waterways** | **Street Map** |
-| ![waterway](gallery/waterway.png) | ![street](gallery/street.png) |
+| ![waterway](gallery/waterway.webp) | ![street](gallery/street.webp) |
 | **Terrain (hillshade)** | **Terrain (180° rotated)** |
-| ![terrain](gallery/terrain.png) | ![terrain 180](gallery/terrain_180.png) |
+| ![terrain](gallery/terrain.webp) | ![terrain 180](gallery/terrain_180.webp) |
 
 > Gallery images are downscaled web previews. Full-resolution maps (up to 600 DPI) are produced when you run the script.
 
