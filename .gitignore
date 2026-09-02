@@ -8,9 +8,10 @@ _preview_base.png
 _logo_preview.png
 out/
 
-# ---- Scratch / temp files (inspection scripts, previews, logs) ----
-_*.py
-_*.png
+# ---- Scratch / temp files in the repo root (inspection scripts, previews, logs) ----
+/_*.py
+!__init__.py
+/_*.png
 *.log
 
 # ---- Python ----
