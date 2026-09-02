@@ -1,142 +1,148 @@
 # CS2 Carto 城市地图渲染器
 
-把 **《都市天际线 2》(Cities: Skylines II)** 的存档,渲染成出版级城市地图——**纯 Python(matplotlib)** 实现,数据来自 **Carto** mod(一个独立的第三方游戏内插件)的导出。无需 QGIS,无需 geopandas。
+[![CI](https://github.com/HamsterPark/cs2-carto-citymap/actions/workflows/ci.yml/badge.svg)](https://github.com/HamsterPark/cs2-carto-citymap/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](pyproject.toml)
+[![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
 
 [English](README.md) · **中文**
 
+只用 **matplotlib**，把《都市天际线 2》(Cities: Skylines II) 的存档渲染成可印刷级别的城市地图。输入是第三方
+[Carto](https://github.com/taipei-native/Carto) mod 导出的 GeoJSON / GeoTIFF，输出是一张精细底图加十二张专题图。不需要
+QGIS、geopandas 或 shapely。
+
 ![城市底图](gallery/city.webp)
-
-一份 Carto 导出 → **13 张地图**:一张精细的城市底图,外加多张专题叠加图(高速公路、公共交通、地铁、铁路、有轨电车、公交、航运、航道、极简街道图),以及地形晕渲图。
-
-> **数据从哪来。** 全部输入数据都是**在游戏里**用 **Carto** mod 导出的——它是一个现成的第三方插件(**并非**本项目制作)。在《都市天际线 2》里从 Paradox Mods 安装 Carto,用它导出你的城市,就会生成本渲染器读取的 GeoJSON / GeoTIFF 图层。本项目不生成、也不抓取任何数据,只负责渲染 Carto 的导出结果。[Releases](../../releases) 里的示例城市,就是这样一份 Carto 导出而已。
-
----
 
 ## 图廊
 
-| 高速与干道 | 公共交通 |
-|:---:|:---:|
-| ![highway](gallery/highway.webp) | ![transit](gallery/transit.webp) |
-| **地铁线路** | **铁路(客运)线路** |
-| ![metro](gallery/metro.webp) | ![train](gallery/train.webp) |
-| **地铁 + 铁路** | **有轨电车线路** |
-| ![rail](gallery/rail.webp) | ![tram](gallery/tram.webp) |
-| **公交线路** | **航运航线** |
-| ![bus](gallery/bus.webp) | ![shipping](gallery/shipping.webp) |
-| **航道** | **街道图** |
-| ![waterway](gallery/waterway.webp) | ![street](gallery/street.webp) |
-| **地形(晕渲)** | **地形(旋转 180°)** |
-| ![terrain](gallery/terrain.webp) | ![terrain 180](gallery/terrain_180.webp) |
+| 高速与干道 | 公共交通 | 地铁线路 | 铁路线路 |
+|:---:|:---:|:---:|:---:|
+| ![highway](gallery/highway.webp) | ![transit](gallery/transit.webp) | ![metro](gallery/metro.webp) | ![train](gallery/train.webp) |
+| **有轨电车** | **公交线路** | **航道** | **地形** |
+| ![tram](gallery/tram.webp) | ![bus](gallery/bus.webp) | ![waterway](gallery/waterway.webp) | ![terrain](gallery/terrain.webp) |
 
-> 图廊为缩小后的网页预览图。运行脚本会生成全分辨率原图(底图最高 600 DPI)。
+[`gallery/`](gallery/) 里还有地铁 + 铁路、航运、街道和旋转 180° 的地形图。预览图都是缩到 1000 px 的
+WebP；渲染器本身以 600 DPI（约 9600 px）输出底图。
 
----
+## 特性
 
-## 亮点
+- **立交分层而匝道不断。** 把每条连通的道路 stroke 视为一个整数层变量，在每个真正的交叉处建立差分约束
+  （`高 ≥ 低 + 1`），用最长路松弛求解；再逐层用"描边 → 填充"两遍绘制，于是高架正确叠压、匝道保持连续。算法与它取代的五种方案见
+  [docs/road-layering.md](docs/road-layering.md)（英文）。
+- **经典制图风格。** 分区按用地与密度着色，四级道路分宽度和描边，隧道虚线，铁路 / 地铁 / 电车专用配色，半透明航道，医院、学校等市政设施的字母徽标，陆地下方的微晕渲。
+- **标志性建筑与地标。** CS2 的标志性（唯一）建筑用结构化判据识别（5 级、真实分区、资产名无生长标记），按用地绘成分色菱形；景点绘成星形。
+- **一次运行十三张图。** 十张专题图复用已渲染的底图（压暗、画主题、保存、移除），整套图的耗时只比底图略多。地铁、铁路、电车、公交、航运按线路分色并带描边。
+- **GeoTIFF 地形。** 高程和水深从 Carto 的 UTM 栅格重投影、晕渲并合成，含标题正立的 180° 旋转版本。
+- **版本化输出。** 每次运行写出 `map_<name>_vN.png`，`N` 递增，绝不覆盖旧图。
+- **依赖极少。** 只有 `matplotlib`、`numpy`、`rasterio`。
 
-- **纯 Python 管线** — 仅用 `matplotlib` + `numpy` + `rasterio`,不依赖 QGIS、geopandas/shapely。
-- **正确的道路立交分层** — 用约束求解处理上跨:端点吸附 + good-continuation 连成连续路段,检测真正的立交交叉(空间网格上的线段内部相交),转成差分约束(`高层 ≥ 低层 + 1`),再用 Bellman–Ford 最长路松弛求整数层。于是高架正确叠压,**且匝道/爬坡段不被切碎**。高等级道路用 `butt` 平头端点消除过渡接缝,并对支线"结尾段"重画填充,使其汇入主路时观感连续。详见 [`docs/`](docs/)。
-- **标志性建筑与地标识别** — CS2 的*标志性建筑(Signature Building)*用结构化判据识别:`Level == 5` + 真实分区 + 资产名无生长标记 ⟺ 全城唯一(在 18196 栋建筑上交叉验证,**双向零例外**),按用地类型(住宅 / 商业 / 办公 / 工业 / 混合)绘成分色菱形。DLC 的*独特景点(Attraction,来自 POI 数据)*绘成金色五角星。
-- **经典制图风格** — 分区按密度配色、道路分级设宽、铁路/地铁/电车专用配色、半透明航道、市政设施徽标、底图下方的地形微晕渲。
-- **线路分色**(带描边),并在整合交通图上按 地铁 > 铁路 > 其他 的叠压顺序保证可读性。
-- **地形晕渲** — 由高程 GeoTIFF + 水深 GeoTIFF 合成,含真正的 180° 旋转版本(旋转的是图面内容,标题保持正立)。
-- **安全的版本化输出** — 每次运行写出 `map_*_vN.png`,版本号自动递增,**绝不覆盖**旧图。
+## 安装
 
----
+需要 Python 3.10 或更新版本。
 
-## 环境要求
+```bash
+pip install git+https://github.com/HamsterPark/cs2-carto-citymap.git
+```
 
-- Python 3.9+
-- `pip install -r requirements.txt`(matplotlib、numpy、rasterio、pillow)
-
-> Windows 上 `rasterio` 的 pip 轮子已自带 GDAL,无需单独安装。
-
----
-
-## 快速开始(使用示例城市)
+或者从克隆的仓库安装：
 
 ```bash
 git clone https://github.com/HamsterPark/cs2-carto-citymap.git
 cd cs2-carto-citymap
-pip install -r requirements.txt
+pip install .
 ```
 
-然后从 [**Releases**](../../releases) 页面下载 **`carto-example-data.zip`**,解压到仓库根目录,使结构变为:
+两种方式都会得到 `cs2carto` 命令。Windows 上 `rasterio` 的轮子自带 GDAL，无需单独安装。
 
-```
-cs2-carto-citymap/
-├── Carto/
-│   ├── GeoJSON/   Zoning_Boundary.json、Building_Boundary.json、Network_Centerline.json、Route_Centerline.json、POI_Location.json、Area_Boundary.json
-│   └── GeoTIFF/   Elevation.tif、Depth.tif
-└── render_city.py
-```
+## 快速开始
 
-渲染全部地图:
+从 [Releases](../../releases) 页面下载 **`carto-example-data.zip`**（37 MB），解压后得到含
+`GeoJSON/` 和 `GeoTIFF/` 的 `Carto/` 文件夹，然后：
 
 ```bash
-python render_city.py
+cs2carto --data Carto --out out
 ```
 
-会在仓库根目录生成 `map_city_vN.png`(底图,600 DPI)以及全部专题图与地形图。
+十三张图会写入 `out/`。常用选项：
 
-`render_map.py` 是更早的简版渲染器(一张简单街道图、一张可选分区图、一张地形图),作为最小参考示例保留:
-
-```bash
-python render_map.py            # 街道图 + 地形图
-python render_map.py --zoning   # 另外画分区图(要读大文件,较慢)
+```text
+--maps city highway transit   只渲染部分地图（名称见 --help）
+--dpi 150 --base-dpi 300      更快、更小的输出（默认 300 / 600）
+--preview                     只出低分辨率底图和一块中心裁切，用来看徽标
+--no-fill-merge               跳过跨层路口的支线汇入重绘
+--split-elev                  允许道路在 7.5 m 以上的高程突变处换层
 ```
 
----
+在桌面 CPU 上单线程渲染示例城市（24.6 万分区格、1.8 万栋建筑、2.1 万条网络要素），`--dpi 100 --base-dpi 100`
+约 1.5 分钟，默认分辨率约 3.5 分钟。默认分辨率下底图是 29 MB 的 PNG，专题图各 4–8 MB。峰值内存约 6 GB，大部分来自解析成
+Python 对象的 244 MB `Zoning_Boundary.json`。
 
 ## 使用你自己的城市
 
-1. 在《都市天际线 2》里用 **Carto** mod 导出存档——Carto 是第三方插件(并非本项目制作),可在 Paradox Mods 获取。它会写出 **GeoJSON**、**GeoTIFF** 和 Shapefile 图层。
-2. 把本项目用到的图层拷进仓库:
-   - `Carto/GeoJSON/` — `Zoning_Boundary.json`、`Building_Boundary.json`、`Network_Centerline.json`、`Route_Centerline.json`、`POI_Location.json`(以及可选的 `Area_Boundary.json`)
-   - `Carto/GeoTIFF/` — `Elevation.tif`、`Depth.tif`
-3. `python render_city.py`
+1. 在《都市天际线 2》里从 Paradox Mods 安装 **Carto** 并导出城市。Carto 会写出 GeoJSON、GeoTIFF 和 Shapefile 图层。
+2. 把 `--data` 指向导出目录。渲染器读取：
 
-> Carto 的 GeoJSON 是 EPSG:4326、UTF-8 带 BOM;GeoTIFF 是 UTM 投影。脚本都已处理(按 BOM 读取,并把水深栅格实时重投影到高程栅格的网格上)。
+   ```text
+   Carto/
+   ├── GeoJSON/  Zoning_Boundary.json  Building_Boundary.json  Network_Centerline.json
+   │             Route_Centerline.json  POI_Location.json
+   └── GeoTIFF/  Elevation.tif  Depth.tif
+   ```
 
----
+3. `cs2carto --data <该目录> --out <输出目录>`
+
+Carto 的 GeoJSON 是带 UTF-8 BOM 的 EPSG:4326，GeoTIFF 是 UTM 投影；两者都已处理（按 BOM 读取，栅格实时重投影到同一网格）。缺少图层时会给出列出缺失文件的简短报错。
 
 ## 实现原理
 
-`render_city.py` 是一份注释详尽的单文件脚本(约 750 行),关键部分:
-
-- **`compute_road_layers()`** — 按 good-continuation 连成连续路段,判定哪些交叉是真正的立交(空间网格上的线段内部相交),转成差分约束(`高层 ≥ 低层 + 1`),用 Bellman–Ford 最长路松弛求整数层。高等级道路用 `butt` 平头端点避免层间过渡留下接缝;再用一次填充汇入(fill-merge)把支线结尾段重画在主路之上,使匝道连续。
-- 建筑循环里的**标志性建筑 / 地标分类**,以及线路图的**逐线路分组**。
-- **地形** — 在高程栅格上用 `LightSource` 晕渲,并把水深栅格重投影到同一网格。
-
-设计笔记(中文)见 [`docs/`](docs/):画图指南、立交分层问题报告,以及一份关于道路分层的专家参考报告。
-
----
-
-## 仓库结构
-
-```
-.
-├── render_city.py     # 主渲染器 → 13 张图
-├── render_map.py      # 早期简版渲染器(参考)
-├── requirements.txt
-├── gallery/           # 上面展示的网页预览图
-├── docs/              # 设计笔记与报告(中文)
-├── README.md          # 英文
-├── README.zh-CN.md    # 本文件(中文)
-└── LICENSE
+```text
+Carto 导出 ──► io.py        读取 GeoJSON 图层、丢弃 z、生成版本化文件名
+           ──► classify.py  属性 → 颜色、样式、标记分组
+           ──► layers.py    stroke → 交叉 → 差分约束 → 整数层
+           ──► raster.py    重投影 Elevation/Depth、水面遮罩、晕渲
+           ──► render.py    底图、同一 figure 上的十张专题图、地形图
+           ──► cli.py       argparse 命令行
 ```
 
-源数据(`Carto/`)和全分辨率原图**不纳入仓库**——数据从 Releases 获取,原图请运行脚本自行生成。
+- **分层**（`layers.py`）。要素端点吸附后按 good continuation（切线偏转 60° 以内）连成 stroke。空间哈希同格的线段两两做严格内部相交检测；高差不小于
+  1 m 的每个交叉给出一条 stroke 间约束。Bellman-Ford 式松弛得到最小整数分层，上限五层。高等级道路用 `butt`
+  端点，每条汇入高层 stroke 的低层支线末段都在其上重绘，路口因此无缝。
+- **分类**（`classify.py`）。优先使用 Carto 的结构化字段：建筑与 POI 的 `Category` 标签、分区的
+  `Density`、网络的 `Object`/`Form`/`Width`。只有建筑密度和工业分区的专业化只存在于本地化名称中，对这两项用覆盖中英文的关键词后备。
+- **专题图**（`render.py`）。底图只画一次。每张专题图叠一层半透明白色矩形、自己的图元和标题，保存后再全部移除。
+- **栅格**（`raster.py`）。两张 GeoTIFF 用 `rasterio` 重投影到 EPSG:4326；水深重投影到高程网格，晕渲时水面不加阴影。
 
----
+## 开发
+
+```bash
+git clone https://github.com/HamsterPark/cs2-carto-citymap.git
+cd cs2-carto-citymap
+python -m venv .venv && . .venv/bin/activate      # Windows: .venv\Scripts\activate
+pip install -e ".[dev]"
+ruff check . && ruff format --check .
+pytest
+```
+
+测试几秒钟跑完：用合成路网覆盖几何与分层代码，覆盖分类器、IO 和命令行，并从 `tests/fixtures/carto-mini`（示例城市中央
+660 m 见方、650 KB）端到端渲染全部十三张图。`scripts/make_fixture.py` 可从完整导出重新生成该 fixture。CI 在 Python 3.10
+到 3.13 上跑同样的检查。
+
+## 已知局限
+
+- **本地化名称。** 建筑密度与工业专业化读自显示名称；英文和中文以外的游戏语言导出会退回中密度和通用工业。
+- **度坐标。** 地图在 EPSG:4326 下按等比例绘制，所有容差以度为单位。Carto 把地图定位在北纬 0°，因此当前精确；放在其他纬度的导出会被拉伸。
+- **层数上限与环。** 层数上限为五。自交的螺旋匝道或更深的叠层无法满足约束，求解器会记录警告并让相关 stroke 饱和（示例城市的 14,817
+  条道路中有 529 条触发）。
+- **字体。** 标签用 Microsoft YaHei，字母徽标用 Segoe UI Light（若已安装）；其他系统回退到 DejaVu Sans，徽标会显得更粗。
+- **单线程。** 纯 Python；示例城市需要几分钟和数 GB 内存。
 
 ## 许可
 
-- **代码** — [MIT](LICENSE)。
-- **渲染图(`gallery/`)与示例城市数据** — [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。
+- 代码：[MIT](LICENSE)。
+- 图廊图片、示例城市数据与测试 fixture：[CC BY 4.0](LICENSE-ASSETS)。
 
 ## 致谢
 
-- 《都市天际线 2》的 **Carto** mod——一个独立的第三方插件(与本项目无隶属关系),它导出了底层的 GeoJSON / GeoTIFF 数据。
+- [Carto](https://github.com/taipei-native/Carto)：独立的第三方 mod，导出本项目读取的 GeoJSON / GeoTIFF 图层。本项目只渲染它的输出。
 - Cities: Skylines II © Colossal Order / Paradox Interactive。本项目为非官方同人项目。
-- 本渲染器借助 **Claude Code**(Anthropic)迭代开发完成。
+- 借助 Claude Code（Anthropic）开发。

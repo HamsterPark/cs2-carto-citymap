@@ -1,142 +1,201 @@
 # CS2 Carto City Map Renderer
 
-Turn a **Cities: Skylines II** save into publication-quality city maps — rendered in **pure Python (matplotlib)** from data exported by the **Carto** mod (a separate, third-party in-game mod). No QGIS, no geopandas.
+[![CI](https://github.com/HamsterPark/cs2-carto-citymap/actions/workflows/ci.yml/badge.svg)](https://github.com/HamsterPark/cs2-carto-citymap/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](pyproject.toml)
+[![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
 
 **English** · [中文说明](README.zh-CN.md)
 
+Turn a **Cities: Skylines II** save into print-quality city maps with nothing but
+**matplotlib**. The input is the GeoJSON/GeoTIFF export of the third-party
+[Carto](https://github.com/taipei-native/Carto) mod; the output is one detailed
+base map plus twelve thematic maps. No QGIS, no geopandas, no shapely.
+
 ![Base city map](gallery/city.webp)
-
-One Carto export → **13 cartographic maps**: a detailed base city map plus thematic overlays (highways, public transit, metro, rail, tram, bus, shipping, waterways, a minimal street map) and terrain hillshade.
-
-> **Where the data comes from.** All input data is produced **inside the game** by the **Carto** mod — an existing third-party mod (**not** part of this project). In Cities: Skylines II, install Carto from Paradox Mods and use it to export your city; it writes the GeoJSON / GeoTIFF layers that this renderer reads. This project does not generate or scrape any data — it only renders Carto's output. The example city in [Releases](../../releases) is simply one such Carto export.
-
----
 
 ## Gallery
 
-| Highways & Arterials | Public Transit |
-|:---:|:---:|
-| ![highway](gallery/highway.webp) | ![transit](gallery/transit.webp) |
-| **Metro Lines** | **Railway Lines** |
-| ![metro](gallery/metro.webp) | ![train](gallery/train.webp) |
-| **Metro & Rail** | **Tram Lines** |
-| ![rail](gallery/rail.webp) | ![tram](gallery/tram.webp) |
-| **Bus Lines** | **Shipping Routes** |
-| ![bus](gallery/bus.webp) | ![shipping](gallery/shipping.webp) |
-| **Waterways** | **Street Map** |
-| ![waterway](gallery/waterway.webp) | ![street](gallery/street.webp) |
-| **Terrain (hillshade)** | **Terrain (180° rotated)** |
-| ![terrain](gallery/terrain.webp) | ![terrain 180](gallery/terrain_180.webp) |
+| Highways & arterials | Public transit | Metro lines | Railway lines |
+|:---:|:---:|:---:|:---:|
+| ![highway](gallery/highway.webp) | ![transit](gallery/transit.webp) | ![metro](gallery/metro.webp) | ![train](gallery/train.webp) |
+| **Tram lines** | **Bus lines** | **Waterways** | **Terrain** |
+| ![tram](gallery/tram.webp) | ![bus](gallery/bus.webp) | ![waterway](gallery/waterway.webp) | ![terrain](gallery/terrain.webp) |
 
-> Gallery images are downscaled web previews. Full-resolution maps (up to 600 DPI) are produced when you run the script.
+The [`gallery/`](gallery/) folder also has the metro-and-rail, shipping,
+street and 180°-rotated terrain maps. All previews are 1000 px WebP
+downscales; the renderer writes the base map at 600 DPI (about 9600 px).
 
----
+## Features
 
-## Highlights
+- **Road grade separation that does not cut ramps.** Overpasses are resolved
+  by assigning every connected road stroke an integer layer from a system of
+  difference constraints (`higher ≥ lower + 1` at each true crossing), solved
+  by longest-path relaxation. Roads are then drawn layer by layer with a
+  casing/fill two-pass, so flyovers stack correctly and on-ramps stay
+  continuous. The algorithm and the five approaches it replaced are written
+  up in [docs/road-layering.md](docs/road-layering.md).
+- **Classic cartographic styling.** Zoning coloured by land use and density,
+  four road classes with graded widths and casings, dashed tunnels, railway,
+  metro and tram palettes, half-transparent shipping lanes, letter badges for
+  hospitals, schools and other civic services, and a faint hillshade under the
+  land.
+- **Signature buildings and landmarks.** CS2 signature (unique) buildings are
+  identified structurally (level 5, real zoning, no growth marker in the asset
+  name) and drawn as diamonds coloured by land use; attractions become stars.
+- **Thirteen maps from one run.** Ten thematic overlays reuse the rendered base
+  map (dim it, draw the theme, save, remove), so the whole set costs little more
+  than the base map alone. Per-line colouring with casings for metro, rail,
+  tram, bus and shipping routes.
+- **Terrain from GeoTIFF.** Elevation and water depth are reprojected from
+  Carto's UTM rasters, hillshaded and composited, including a 180°-rotated
+  variant with an upright title.
+- **Versioned output.** Every run writes `map_<name>_vN.png` with a fresh `N`;
+  nothing is ever overwritten.
+- **Small dependency set.** `matplotlib`, `numpy` and `rasterio` only.
 
-- **Pure Python pipeline** — `matplotlib` + `numpy` + `rasterio` only. No QGIS, no geopandas/shapely.
-- **Correct road grade separation** — overpasses are resolved by a constraint solver (integer layers via good-continuation strokes + interior-crossing constraints + Bellman–Ford relaxation), so flyovers stack correctly **without fragmenting on-ramps**. `butt`-capped high-grade roads and a branch-merge pass keep junctions seamless. See [docs](docs/).
-- **Signature & landmark detection** — CS2 *Signature Buildings* are identified structurally (`Level == 5` + a real zoning + no growth marker in the asset name ⟺ unique city-wide, verified with zero exceptions across 18,196 buildings) and drawn as zone-coloured diamonds by type (residential / commercial / office / industrial / mixed). DLC *Attractions* (from POI data) become gold stars.
-- **Classic cartographic styling** — zone colours by density, graded road widths, railway/metro/tram palettes, half-transparent shipping lanes, civic-service badges, terrain micro-shading under the base map.
-- **Per-line transit colouring** with casings, and a layering order that keeps metro > rail > other modes legible on the combined transit map.
-- **Terrain hillshade** composited from GeoTIFF elevation + water depth, including a true 180°-rotated variant (content rotated, title kept upright).
-- **Safe versioned output** — every run writes `map_*_vN.png` with an auto-incrementing version; it never overwrites previous renders.
+## Install
 
----
+Python 3.10 or newer.
 
-## Requirements
+```bash
+pip install git+https://github.com/HamsterPark/cs2-carto-citymap.git
+```
 
-- Python 3.9+
-- `pip install -r requirements.txt` (matplotlib, numpy, rasterio, pillow)
-
-> On Windows, the `rasterio` pip wheel bundles GDAL — no separate install needed.
-
----
-
-## Quick start (with the example city)
+or, from a clone:
 
 ```bash
 git clone https://github.com/HamsterPark/cs2-carto-citymap.git
 cd cs2-carto-citymap
-pip install -r requirements.txt
+pip install .
 ```
 
-Then download **`carto-example-data.zip`** from the [**Releases**](../../releases) page and unzip it into the repo root, so the layout becomes:
+Either way you get a `cs2carto` command. On Windows the `rasterio` wheel
+bundles GDAL, so no separate install is needed.
 
-```
-cs2-carto-citymap/
-├── Carto/
-│   ├── GeoJSON/   Zoning_Boundary.json, Building_Boundary.json, Network_Centerline.json, Route_Centerline.json, POI_Location.json, Area_Boundary.json
-│   └── GeoTIFF/   Elevation.tif, Depth.tif
-└── render_city.py
-```
+## Quick start
 
-Render everything:
+Download **`carto-example-data.zip`** (37 MB) from the
+[Releases](../../releases) page, unzip it so that you have a `Carto/` folder
+with `GeoJSON/` and `GeoTIFF/` inside, then:
 
 ```bash
-python render_city.py
+cs2carto --data Carto --out out
 ```
 
-This writes `map_city_vN.png` (the base map, 600 DPI) plus all thematic maps and the terrain maps into the repo root.
+This writes all thirteen maps into `out/`. Useful options:
 
-`render_map.py` is a smaller, earlier renderer (a simple street map, an optional zoning map, and a terrain map) kept as a minimal reference example:
-
-```bash
-python render_map.py            # street + terrain
-python render_map.py --zoning   # also the zoning map (reads the large file, slower)
+```text
+--maps city highway transit   render only some maps (see --help for the names)
+--dpi 150 --base-dpi 300      faster, smaller output (defaults: 300 / 600)
+--preview                     just the base map at low resolution plus a centre crop
+--no-fill-merge               skip the branch-merge pass at cross-layer junctions
+--split-elev                  let a road's layer change at elevation jumps of 7.5 m
 ```
 
----
+Rendering the example city (246k zoning cells, 18k buildings, 21k network
+features) takes about 1½ minutes at `--dpi 100 --base-dpi 100` and about
+3½ minutes at the default resolution on a desktop CPU, single-threaded. At
+the default resolution the base map is a 29 MB PNG and the thematic maps
+4–8 MB each. Peak memory is around 6 GB, most of it the 244 MB
+`Zoning_Boundary.json` parsed into Python objects.
 
 ## Using your own city
 
-1. In Cities: Skylines II, export your save with the **Carto** mod — a third-party mod (not part of this project), available on Paradox Mods. Carto writes **GeoJSON**, **GeoTIFF** and Shapefile layers.
-2. Copy the layers this project uses into the repo:
-   - `Carto/GeoJSON/` — `Zoning_Boundary.json`, `Building_Boundary.json`, `Network_Centerline.json`, `Route_Centerline.json`, `POI_Location.json` (and optionally `Area_Boundary.json`)
-   - `Carto/GeoTIFF/` — `Elevation.tif`, `Depth.tif`
-3. `python render_city.py`
+1. In Cities: Skylines II, install **Carto** from Paradox Mods and export your
+   city. Carto writes GeoJSON, GeoTIFF and Shapefile layers.
+2. Point `--data` at the export folder. The renderer reads
 
-> Carto's GeoJSON is in EPSG:4326 and UTF-8 with a BOM; its GeoTIFF is in a UTM projection. The script handles both (BOM-aware reads and on-the-fly reprojection of the depth raster onto the elevation grid).
+   ```text
+   Carto/
+   ├── GeoJSON/  Zoning_Boundary.json  Building_Boundary.json  Network_Centerline.json
+   │             Route_Centerline.json  POI_Location.json
+   └── GeoTIFF/  Elevation.tif  Depth.tif
+   ```
 
----
+3. `cs2carto --data <that folder> --out <where you want the maps>`
+
+Carto's GeoJSON is EPSG:4326 with a UTF-8 BOM and its GeoTIFFs are UTM; both
+are handled (BOM-aware reads, on-the-fly reprojection of the rasters onto the
+same grid). A missing layer produces a short error listing what is absent.
 
 ## How it works
 
-`render_city.py` is a single, heavily-commented script (~750 lines). The interesting parts:
-
-- **`compute_road_layers()`** — builds continuous road strokes by good-continuation, detects which crossings are real grade separations (segment-interior intersection on a spatial grid), turns them into difference constraints (`higher ≥ lower + 1`) and solves integer layers with Bellman–Ford longest-path relaxation. High-grade roads use `butt` caps so layer transitions don't leave seams; a fill-merge pass redraws a branch's final segment over the main road so on-ramps read as continuous.
-- **Signature / landmark classification** in the building loop, and **per-line transit grouping** for the route maps.
-- **Terrain** — `LightSource` hillshade over the elevation raster, with the water-depth raster reprojected into the same grid.
-
-Background notes (Chinese) live in [`docs/`](docs/): the drawing guide, the grade-separation problem report, and an expert reference report on road layering.
-
----
-
-## Repository layout
-
-```
-.
-├── render_city.py     # main renderer → 13 maps
-├── render_map.py      # early/simple renderer (reference)
-├── requirements.txt
-├── gallery/           # web-preview images shown above
-├── docs/              # design notes & reports (Chinese)
-├── README.md          # this file (English)
-├── README.zh-CN.md    # Chinese
-└── LICENSE
+```text
+Carto export ──► io.py        read GeoJSON layers, drop z, versioned output names
+             ──► classify.py  properties → colours, styles, marker groups
+             ──► layers.py    strokes → crossings → difference constraints → integer layers
+             ──► raster.py    reproject Elevation/Depth, water mask, hillshade
+             ──► render.py    base map, ten overlays on the same figure, terrain maps
+             ──► cli.py       argparse front end
 ```
 
-Source data (`Carto/`) and full-resolution renders are **not** committed — get the data from Releases, and regenerate the renders by running the script.
+- **Layering** (`layers.py`). Feature ends are snapped and joined into strokes
+  by good continuation (tangents within 60° of straight on). Segment pairs
+  sharing a cell of a spatial hash are tested for a strict interior crossing;
+  each crossing with at least 1 m of elevation difference gives one constraint
+  between strokes. Bellman-Ford style relaxation yields the minimal integer
+  layering, clamped at five layers. High-class roads get `butt` caps and every
+  lower branch ending at a higher stroke is redrawn over it, which is what
+  keeps junctions seamless.
+- **Classification** (`classify.py`). Carto's structured fields come first:
+  building and POI `Category` tags, zoning `Density`, network `Object`/`Form`/
+  `Width`. Only a building's density and the specialisation of an industrial
+  zoning cell exist solely as localised names, and for those a keyword fallback
+  covers English and Chinese exports.
+- **Overlays** (`render.py`). The base map is drawn once. Each thematic map
+  adds a translucent white rectangle, its own artists and a title, saves, and
+  removes them again.
+- **Rasters** (`raster.py`). Both GeoTIFFs are warped to EPSG:4326 with
+  `rasterio`; depth is warped onto the elevation grid so the hillshade can
+  leave water unshaded.
 
----
+## Development
+
+```bash
+git clone https://github.com/HamsterPark/cs2-carto-citymap.git
+cd cs2-carto-citymap
+python -m venv .venv && . .venv/bin/activate      # Windows: .venv\Scripts\activate
+pip install -e ".[dev]"
+ruff check . && ruff format --check .
+pytest
+```
+
+The test suite runs in a few seconds. It covers the geometry and layering
+code on synthetic networks, the classifiers, IO and the CLI, and renders all
+thirteen maps end to end from `tests/fixtures/carto-mini`, a 660 m square of
+the example city (650 KB). `scripts/make_fixture.py` regenerates that fixture
+from a full export. CI runs the same checks on Python 3.10 to 3.13.
+
+## Limitations
+
+- **Localised names.** Building density and industrial specialisation are
+  read from display names; exports in languages other than English or Chinese
+  fall back to medium density and generic industry.
+- **Degree coordinates.** The map is drawn in EPSG:4326 with an equal aspect
+  ratio, and all tolerances are in degrees. This is exact for Carto's
+  georeferencing at 0° N; an export placed elsewhere would be stretched.
+- **Layer limit and cycles.** Layers are clamped to five. A ramp that crosses
+  itself, or a stack deeper than that, cannot be satisfied; the solver logs a
+  warning and saturates the affected strokes (the example city triggers this
+  on 529 of 14,817 road features).
+- **Fonts.** Labels use Microsoft YaHei and the letter badges Segoe UI Light
+  when installed; elsewhere matplotlib falls back to DejaVu Sans and the badges
+  look heavier.
+- **Single-threaded.** Pure Python; the example city takes minutes, not
+  seconds, and needs a few gigabytes of RAM.
 
 ## License
 
-- **Code** — [MIT](LICENSE).
-- **Rendered images (`gallery/`) and the example city data** — [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- Code: [MIT](LICENSE).
+- Gallery images, the example city data and the test fixture:
+  [CC BY 4.0](LICENSE-ASSETS).
 
 ## Acknowledgements
 
-- The **Carto** mod for Cities: Skylines II — an independent third-party mod (not affiliated with this project) — which exports the underlying GeoJSON / GeoTIFF data.
-- Cities: Skylines II © Colossal Order / Paradox Interactive. This is an unofficial fan project.
-- The renderer was developed iteratively with the help of **Claude Code** (Anthropic).
+- [Carto](https://github.com/taipei-native/Carto), the independent third-party
+  mod that exports the GeoJSON/GeoTIFF layers. This project only renders its
+  output.
+- Cities: Skylines II © Colossal Order / Paradox Interactive. This is an
+  unofficial fan project.
+- Developed with the help of Claude Code (Anthropic).
