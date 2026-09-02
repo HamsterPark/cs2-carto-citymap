@@ -1,0 +1,23 @@
+Licence for non-code assets
+===========================
+
+The following assets are licensed under the Creative Commons Attribution 4.0
+International licence (CC BY 4.0), not under the MIT licence that covers the
+source code:
+
+  * the rendered preview images in `gallery/`
+  * the example city data (`carto-example-data.zip`) distributed via the
+    GitHub Releases page of this repository
+  * the cropped test fixture derived from that data in `tests/fixtures/`
+
+Copyright (c) 2026 HamsterPark
+
+You are free to share and adapt these assets for any purpose, including
+commercially, as long as you give appropriate credit, link to the licence and
+indicate whether changes were made.
+
+Full licence text: https://creativecommons.org/licenses/by/4.0/legalcode
+
+The example city was built in Cities: Skylines II (Colossal Order / Paradox
+Interactive) and exported with the third-party Carto mod. This is an
+unofficial fan project and is not affiliated with either party.
