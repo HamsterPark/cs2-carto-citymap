@@ -185,7 +185,17 @@ def test_waterway_kind():
         ("StopCargoTrain", ["cargo_train"]),
         ("BuildingSubway", ["metro"]),
         ("StopSubway", ["_substop"]),
-        ("StopPassengerAirplane, BuildingBus", ["airport", "bus"]),
+        ("StopPassengerAirplane, BuildingBus", ["bus"]),  # gate stops are not airports
+        ("BuildingPassengerAirplane", ["airport"]),
+        # an airport with its own train station gets both markers
+        (
+            "BuildingBus, BuildingCargoAirplane, BuildingPassengerAirplane, BuildingPassengerTrain, BuildingTaxi",
+            ["train", "airport", "bus"],
+        ),
+        ("SpaceCenter", ["space"]),
+        ("Helipad", ["helipad"]),
+        ("BuildingBicycle, Park", ["bike"]),
+        ("StopTaxi", ["taxi"]),
         ("BuildingCargoShip", ["port_cargo"]),
         ("BuildingPassengerShip, BuildingFerry", ["port_pax", "ferry"]),
         ("StopFerry", ["_ferrystop"]),
@@ -214,8 +224,44 @@ def test_transport_poi_keys(category, keys):
         ("Park", "侧面入口", None),
         ("Park", "Side Entrance", None),
         ("Park", "Bicycle Parking", None),
+        ("Parking", "", None),  # "Park" must not match "Parking"
+        ("Post, Parking", "", "post"),
+        ("Fire", "", "fire"),
+        ("FireWatchTower", "", "firewatch"),
+        ("Prison", "", "prison"),
+        ("Maintenance", "", "maintenance"),
+        ("Disaster", "", "disaster"),
+        ("MortuaryCemetery", "", "mortuary"),
+        ("MortuaryCrematorium", "", "mortuary"),
         ("TrafficLight", "", None),
     ],
 )
 def test_public_poi_key(category, name, key):
     assert classify.public_poi_key(category, name) == key
+
+
+@pytest.mark.parametrize(
+    ("obj", "category", "keys"),
+    [
+        ("POIUtility", "PowerSubstation", ["substation"]),
+        ("POIUtility", "Communication, PowerSubstation", ["substation"]),
+        ("POIUtility", "PowerBattery, PowerTurbine", ["powerplant"]),
+        ("POIUtility", "PowerDam", ["powerplant"]),
+        ("POIUtility", "UtilityPylon", ["pylon"]),
+        ("POIUtility", "UtilityPole", []),
+        ("POIUtility", "Sewage, Water", ["water"]),
+        ("POIUtility", "Waste", ["waste"]),
+        ("POIUtility", "Communication", ["comm"]),
+        # power inside mixed public / transport buildings is still caught
+        (
+            "POIPublic",
+            "Communication, Disaster, PowerBattery, PowerSubstation, StoreTelecom",
+            ["substation"],
+        ),
+        ("POITransport", "PowerPlant, BuildingBus, BuildingPassengerTrain", ["powerplant"]),
+        ("POIPublic", "Water, Park", []),
+        ("POIPrivate", "StoreGasStation", []),
+    ],
+)
+def test_utility_poi_keys(obj, category, keys):
+    assert classify.utility_poi_keys(obj, category) == keys

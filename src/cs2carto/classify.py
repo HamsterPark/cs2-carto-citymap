@@ -244,11 +244,14 @@ LANDMARK_EXCLUDE: tuple[str, ...] = (
 def transport_poi_keys(category: str) -> list[str]:
     """Marker groups of a ``POITransport`` feature.
 
-    The primary hub type (train, metro, airport, port ...) is exclusive; bus,
-    tram and ferry stops are additive because a hub's bus stop is still a
-    bus stop. Keys starting with ``_`` are stand-alone stops merged into
-    the matching building group later.
+    Rail and air hubs are independent (an airport may carry its own train
+    station); the remaining primary types are exclusive within their chain.
+    Airports are marked on terminal buildings only, not on every gate stop.
+    Bus, tram, ferry and the special modes are additive because a hub's bus
+    stop is still a bus stop. Keys starting with ``_`` are stand-alone stops
+    merged into the matching building group later.
     """
+    cats = set(category.split(", "))
     keys: list[str] = []
     if "Building" in category and "PassengerTrain" in category:
         keys.append("train")
@@ -258,7 +261,7 @@ def transport_poi_keys(category: str) -> list[str]:
         keys.append("metro")
     elif "StopSubway" in category:
         keys.append("_substop")
-    elif "PassengerAirplane" in category:
+    if "BuildingPassengerAirplane" in cats:
         keys.append("airport")
     elif "Building" in category and "CargoShip" in category:
         keys.append("port_cargo")
@@ -272,6 +275,14 @@ def transport_poi_keys(category: str) -> list[str]:
         keys.append("bus")
     if "StopTram" in category:
         keys.append("tram")
+    if "SpaceCenter" in cats:
+        keys.append("space")
+    if "Helipad" in cats:
+        keys.append("helipad")
+    if cats & {"BuildingBicycle", "BicycleStand"}:
+        keys.append("bike")
+    if "StopTaxi" in cats:
+        keys.append("taxi")
     return keys
 
 
@@ -281,6 +292,8 @@ def public_poi_key(category: str, name: object) -> str | None:
         return "hospital"
     if "Police" in category:
         return "police"
+    if "FireWatchTower" in category:  # before "Fire": a watch tower is not a fire station
+        return "firewatch"
     if "Fire" in category:
         return "fire"
     if "Admin" in category:
@@ -295,8 +308,52 @@ def public_poi_key(category: str, name: object) -> str | None:
         return "research"
     if "Education" in category:
         return "elementary"
-    if "Attraction" in category or "Park" in category:
+    if {"Attraction", "Park"} & set(category.split(", ")):  # exact: "Park" must not match "Parking"
         text = str(name)
         if not any(word in text for word in LANDMARK_EXCLUDE):
             return "landmark"
+        return None
+    if "Prison" in category:
+        return "prison"
+    if "Post" in category:
+        return "post"
+    if "Maintenance" in category:
+        return "maintenance"
+    if "Disaster" in category:
+        return "disaster"
+    if "Mortuary" in category:  # cemeteries and crematoria
+        return "mortuary"
     return None
+
+
+POWER_GENERATION: frozenset[str] = frozenset(
+    {"PowerPlant", "PowerBattery", "PowerDam", "PowerTurbine"}
+)
+"""Power categories drawn as a generation/storage badge."""
+
+
+def utility_poi_keys(obj: str | None, category: str) -> list[str]:
+    """Utility marker groups of any POI.
+
+    Power is read from ``Category`` regardless of ``Object``, because power
+    facilities also sit inside mixed public or transport buildings (e.g. a
+    station with a power plant). Water, waste, communication and pylons come
+    from ``POIUtility`` only.
+    """
+    cats = set(category.split(", "))
+    keys: list[str] = []
+    if obj in ("POIUtility", "POIPublic", "POITransport"):
+        if "PowerSubstation" in cats:
+            keys.append("substation")
+        elif cats & POWER_GENERATION:
+            keys.append("powerplant")
+    if obj == "POIUtility":
+        if "UtilityPylon" in cats:
+            keys.append("pylon")
+        if cats & {"Water", "Sewage"}:
+            keys.append("water")
+        if "Waste" in cats:
+            keys.append("waste")
+        if "Communication" in cats and "PowerSubstation" not in cats:
+            keys.append("comm")
+    return keys

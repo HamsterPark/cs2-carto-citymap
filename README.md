@@ -40,6 +40,15 @@ downscales; the renderer writes the base map at 600 DPI (about 9600 px).
   metro and tram palettes, half-transparent shipping lanes, letter badges for
   hospitals, schools and other civic services, and a faint hillshade under the
   land.
+- **Utilities, public services and special transport.** Badges for power
+  (substation, generation/storage/dam, pylons), water and sewage, waste and
+  communication (hexagons), post offices, prisons, maintenance depots,
+  disaster shelters, cemeteries and crematoria (circles), plus fire-watch
+  towers, the space center, helipads, bicycle and taxi stops. Power is read
+  from the POI `Category` whatever its `Object`, so a plant inside a mixed
+  building is still found.
+- **Park districts.** `ParkDistrict` boundaries from the optional
+  `Area_Boundary.json` are drawn as dashed green outlines.
 - **Signature buildings and landmarks.** CS2 signature (unique) buildings are
   identified structurally (level 5, real zoning, no growth marker in the asset
   name) and drawn as diamonds coloured by land use; attractions become stars.

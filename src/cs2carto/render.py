@@ -197,6 +197,24 @@ def draw_zoning(ax: plt.Axes, data: CartoData) -> None:
         ax.add_collection(PolyCollection(polys, facecolors=colour, edgecolors="none", zorder=10))
 
 
+def draw_park_districts(ax: plt.Axes, data: CartoData) -> None:
+    """Park-district boundaries from the optional ``Area_Boundary`` layer.
+
+    A faint green tint under the buildings (zorder 11) and a dashed outline
+    above the roads (zorder 150). Administrative districts are not drawn.
+    """
+    if not data.geojson_path("areas").is_file():
+        return
+    polys: list[Line] = []
+    for feat in data.load_features("areas"):
+        if feat["properties"].get("Object") == "ParkDistrict":
+            polys.extend(rings_of(feat["geometry"]))
+    if polys:
+        ax.add_collection(PolyCollection(polys, facecolors="#7fbf5a", edgecolors="none", alpha=0.10, zorder=11))  # fmt: skip
+        ax.add_collection(PolyCollection(polys, facecolors="none", edgecolors="#3f8f2f", linewidths=_w(0.6), linestyles=[(0, (5, 3))], alpha=0.85, zorder=150))  # fmt: skip
+    log.info("  %d park districts", len(polys))
+
+
 def draw_buildings(ax: plt.Axes, data: CartoData, scene: Scene) -> None:
     """Building footprints by function; collects signature building centroids."""
     log.info("buildings")
@@ -327,6 +345,8 @@ def draw_roads(
 _MERGED_MARKERS = (
     "tram", "train", "cargo_train", "port_cargo", "port_pax", "ferry",
     "hospital", "police", "fire", "gov", "uni", "middle", "elementary", "research",
+    "substation", "powerplant", "water", "waste", "comm", "prison", "post",
+    "maintenance", "firewatch", "disaster", "mortuary", "space", "helipad",
 )  # fmt: skip
 
 
@@ -346,6 +366,8 @@ def collect_markers(data: CartoData, scene: Scene) -> None:
             key = classify.public_poi_key(cat, props.get("Name", ""))
             if key:
                 mk[key].append(xy)
+        for key in classify.utility_poi_keys(obj, cat):
+            mk[key].append(xy)
 
     def near(pt: Point, pts: Iterable[Point], tol: float) -> bool:
         return any(abs(pt[0] - u) < tol and abs(pt[1] - v) < tol for u, v in pts)
@@ -407,6 +429,28 @@ def draw_markers(ax: plt.Axes, scene: Scene) -> None:
     badge("middle", "M", "#3949ab", "s")
     badge("elementary", "E", "#5c6bc0", "s")
     badge("research", "R", "#00695c", "s")
+    # utilities: hexagon; other public services: circle
+    scat("pylon", ".", "#888888", _s(3), 149, ec="none", lw=0)
+    badge("substation", "S", "#c68000", "o")
+    badge("powerplant", "W", "#c0392b", "o")
+    badge("water", "A", "#0288d1", "h")  # water supply / sewage (Aqua)
+    badge("waste", "T", "#6d4c41", "h")  # waste (Trash)
+    badge("comm", "C", "#00897b", "h")  # communication / broadcast
+    badge("post", "L", "#d4a017", "o")  # post office (Letter)
+    badge("prison", "J", "#37474f", "o")  # prison (Jail)
+    badge("maintenance", "K", "#78909c", "o")  # road maintenance
+    badge("disaster", "D", "#ef6c00", "o")  # disaster shelter
+    badge("mortuary", "+", "#5d6b5a", "o")  # cemetery / crematorium
+    scat("firewatch", "^", "#e65100", _s(9), 152, ec="white", lw=0.3)
+    # special transport
+    scat("bike", ".", "#43a047", _s(2.5), 150, ec="none", lw=0)
+    scat("taxi", ".", "#f9a825", _s(2.5), 150, ec="none", lw=0)
+    scat("helipad", "o", "none", _s(7), 150.5, ec="#5c5c5c", lw=0.45)
+    if mk["space"]:  # space center: dark disc with a white star
+        xs, ys = zip(*mk["space"], strict=True)
+        ax.scatter(xs, ys, marker="o", s=_s(60), c="#1b2a41", edgecolors="#e8a81a", linewidths=0.6, zorder=155)  # fmt: skip
+        ax.scatter(xs, ys, marker="*", s=_s(26), c="white", zorder=155.1)
+    log.info("  space: %d", len(mk["space"]))
     for kind, pts in scene.signatures.items():  # gold-edged diamonds coloured by land use
         xs, ys = zip(*pts, strict=True)
         ax.scatter(xs, ys, marker="D", s=_s(13), c=SIGNATURE_COLOURS[kind], edgecolors=SIGNATURE_EDGE, linewidths=0.4, zorder=154)  # fmt: skip
@@ -418,6 +462,7 @@ def build_base_map(ax: plt.Axes, data: CartoData, opts: RenderOptions) -> Scene:
     scene = Scene()
     draw_water_and_hillshade(ax, data, scene)
     draw_zoning(ax, data)
+    draw_park_districts(ax, data)
     draw_buildings(ax, data, scene)
     feats = load_network(data, scene)
     draw_network_underlay(ax, scene)

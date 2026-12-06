@@ -20,6 +20,7 @@ GEOJSON_LAYERS: dict[str, str] = {
     "network": "Network_Centerline.json",
     "routes": "Route_Centerline.json",
     "poi": "POI_Location.json",
+    "areas": "Area_Boundary.json",  # optional: districts / park districts
 }
 RASTER_LAYERS: dict[str, str] = {
     "elevation": "Elevation.tif",
